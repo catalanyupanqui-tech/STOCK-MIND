@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión Comercial e Inventario</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        .sidebar-item.active { background-color: #3b82f6; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen flex flex-col md:flex-row">
+
+    <aside class="w-full md:w-64 bg-gray-800 p-6 flex flex-col justify-between border-r border-gray-700">
+        <div>
+            <div class="flex items-center gap-3 mb-8">
+                <i class="fa-solid fa-brain text-blue-500 text-2xl animate-pulse"></i>
+                <h1 class="text-xl font-bold tracking-wider text-white">StockMind <span class="text-xs bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full">v1.4</span></h1>
+            </div>
+            <nav class="space-y-2">
+                <button onclick="switchTab('dashboard')" id="btn-dashboard" class="sidebar-item active w-full flex items-center gap-3 px-4 py-3 rounded-xl transition text-left text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <i class="fa-solid fa-chart-pie w-5"></i> Dashboard
+                </button>
+                <button onclick="switchTab('inventario')" id="btn-inventario" class="sidebar-item w-full flex items-center gap-3 px-4 py-3 rounded-xl transition text-left text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <i class="fa-solid fa-boxes-stacked w-5"></i> Inventario
+                </button>
+                <button onclick="switchTab('ventas')" id="btn-ventas" class="sidebar-item w-full flex items-center gap-3 px-4 py-3 rounded-xl transition text-left text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <i class="fa-solid fa-cart-shopping w-5"></i> Módulo de Ventas
+                </button>
+                <button onclick="switchTab('auditoria-financiera')" id="btn-auditoria-financiera" class="sidebar-item w-full flex items-center gap-3 px-4 py-3 rounded-xl transition text-left text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <i class="fa-solid fa-scale-balanced w-5"></i> Balance de Caja
+                </button>
+                <button onclick="switchTab('ia')" id="btn-ia" class="sidebar-item w-full flex items-center gap-3 px-4 py-3 rounded-xl transition text-left text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <i class="fa-solid fa-microchip w-5"></i> Predicciones IA
+                </button>
+                <button onclick="switchTab('backup')" id="btn-backup" class="sidebar-item w-full flex items-center gap-3 px-4 py-3 rounded-xl transition text-left text-gray-400 hover:bg-gray-700 hover:text-white">
+                    <i class="fa-solid fa-database w-5"></i> Copias de Seguridad
+                </button>
+            </nav>
+        </div>
+        <div class="pt-6 border-t border-gray-700 mt-6 md:mt-0">
+            <div class="flex items-center gap-2 text-xs text-gray-500">
+                <i class="fa-solid fa-circle text-green-500 animate-ping text-[8px]"></i>
+                <span>Producción Local Inmutable</span>
+            </div>
+        </div>
+    </aside>
+
+    <main class="flex-1 p-6 md:p-8 overflow-y-auto max-w-7xl mx-auto w-full">
+        
+        <div id="ai-stock-alerts" class="mb-6 space-y-2 hidden"></div>
+
+        <section id="tab-dashboard" class="tab-content active space-y-6">
+            <div class="flex justify-between items-center">
+                <h2 class="text-2xl font-bold text-white">Panel de Control General</h2>
+                <span class="text-sm text-gray-400" id="current-date"></span>
+            </div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-gray-800 p-5 rounded-2xl border border-gray-700 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs text-gray-400 font-medium uppercase">Ingresos Diarios</p>
+                        <h3 class="text-2xl font-bold mt-1 text-white" id="stat-day">S/ 0.00</h3>
+                    </div>
+                    <div class="p-3 bg-green-500/10 text-green-400 rounded-xl"><i class="fa-solid fa-calendar-day text-xl"></i></div>
+                </div>
+                <div class="bg-gray-800 p-5 rounded-2xl border border-gray-700 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs text-gray-400 font-medium uppercase">Ingresos Semanales</p>
+                        <h3 class="text-2xl font-bold mt-1 text-white" id="stat-week">S/ 0.00</h3>
+                    </div>
+                    <div class="p-3 bg-blue-500/10 text-blue-400 rounded-xl"><i class="fa-solid fa-calendar-week text-xl"></i></div>
+                </div>
+                <div class="bg-gray-800 p-5 rounded-2xl border border-gray-700 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs text-gray-400 font-medium uppercase">Ingresos Mensuales</p>
+                        <h3 class="text-2xl font-bold mt-1 text-white" id="stat-month">S/ 0.00</h3>
+                    </div>
+                    <div class="p-3 bg-purple-500/10 text-purple-400 rounded-xl"><i class="fa-solid fa-calendar-days text-xl"></i></div>
+                </div>
+                <div class="bg-gray-800 p-5 rounded-2xl border border-gray-700 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs text-gray-400 font-medium uppercase">Productos Alerta Stock</p>
+                        <h3 class="text-2xl font-bold mt-1 text-red-400" id="stat-alerts">0</h3>
+                    </div>
+                    <div class="p-3 bg-red-500/10 text-red-400 rounded-xl"><i class="fa-solid fa-triangle-exclamation text-xl"></i></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-gray-800 p-5 rounded-2xl border border-gray-700">
+                    <h4 class="text-md font-semibold mb-4 text-gray-300">Niveles de Stock por Categoría</h4>
+                    <div class="h-64 flex items-center justify-center">
+                        <canvas id="chartStock"></canvas>
+                    </div>
+                </div>
+                <div class="bg-gray-800 p-5 rounded-2xl border border-gray-700">
+                    <h4 class="text-md font-semibold mb-4 text-gray-300">Top 5 Productos más Vendidos</h4>
+                    <div class="h-64 flex items-center justify-center">
+                        <canvas id="chartTopProducts"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-inventario" class="tab-content space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <h2 class="text-2xl font-bold text-white">Almacén e Inventario</h2>
+                <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+                    
+                    <label class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 cursor-pointer text-sm">
+                        <i class="fa-solid fa-file-excel"></i> Subir Excel
+                        <input type="file" id="excel-file-input" onchange="importExcelInventory(event)" class="hidden" accept=".xlsx, .xls">
+                    </label>
+
+                    <button onclick="downloadExcelTemplate()" class="bg-gray-700 hover:bg-gray-600 text-gray-300 font-medium px-3 py-2.5 rounded-xl transition text-xs flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-download"></i> Descargar Plantilla
+                    </button>
+
+                    <button onclick="openProductModal()" class="bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2.5 rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20 text-sm">
+                        <i class="fa-solid fa-plus"></i> Registrar Manual
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-gray-800 p-4 rounded-xl border border-gray-700">
+                <div class="relative col-span-1 sm:col-span-2">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-gray-500"></i>
+                    <input type="text" id="search-input" oninput="renderProducts()" placeholder="Buscar por código o nombre..." class="w-full bg-gray-900 border border-gray-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <select id="filter-category" onchange="renderProducts()" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+                        <option value="">Todas las categorías</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="bg-gray-800 rounded-2xl border border-gray-700 overflow-hidden shadow-xl">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-gray-700/50 text-gray-300 text-xs uppercase tracking-wider border-b border-gray-700">
+                                <th class="p-4 font-semibold">Código</th>
+                                <th class="p-4 font-semibold">Nombre</th>
+                                <th class="p-4 font-semibold">Categoría</th>
+                                <th class="p-4 font-semibold text-right">Precio</th>
+                                <th class="p-4 font-semibold text-center">Stock</th>
+                                <th class="p-4 font-semibold">Proveedor</th>
+                                <th class="p-4 font-semibold text-center">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-tbody" class="divide-y divide-gray-700 text-sm text-gray-300"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-ventas" class="tab-content space-y-6">
+            <h2 class="text-2xl font-bold text-white">Módulo de Transacciones de Venta</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                
+                <div class="lg:col-span-2 bg-gray-800 p-6 rounded-2xl border border-gray-700 space-y-4">
+                    <h3 class="text-lg font-semibold text-gray-200 border-b border-gray-700 pb-2"><i class="fa-solid fa-cart-plus text-blue-400 mr-2"></i>Añadir Ítems</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs text-gray-400 mb-1 font-medium uppercase">Producto</label>
+                            <select id="sale-product-select" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1 font-medium uppercase">Cantidad</label>
+                            <input type="number" id="sale-quantity-input" value="1" min="1" class="w-full bg-gray-900 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white text-center focus:outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button onclick="addItemToCart()" class="bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2 rounded-xl transition text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-plus"></i> Agregar
+                        </button>
+                    </div>
+
+                    <div class="border border-gray-700 rounded-xl overflow-hidden mt-4">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-gray-700/30 text-gray-400 uppercase border-b border-gray-700">
+                                    <th class="p-3">Producto</th>
+                                    <th class="p-3 text-right">P. Unitario</th>
+                                    <th class="p-3 text-center">Cant.</th>
+                                    <th class="p-3 text-right">Subtotal</th>
+                                    <th class="p-3 text-center">Quitar</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cart-tbody" class="divide-y divide-gray-700 text-gray-300"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-gray-800 p-6 rounded-2xl border border-gray-700 space-y-4 shadow-xl">
+                    <h3 class="text-lg font-semibold text-gray-200 border-b border-gray-700 pb-2"><i class="fa-solid fa-file-invoice-dollar text-green-400 mr-2"></i>Comprobante de Caja</h3>
+                    
+                    <div id="ticket-container" class="bg-white p-6 rounded-xl border border-gray-300 font-mono text-gray-900 shadow-md">
+                        <div class="text-center font-black text-sm tracking-widest border-b-2 border-dashed border-gray-400 pb-3">
+                            <p class="text-base font-sans font-bold">ALMACÉN CENTRAL</p>
+                            <p class="text-[10px] text-gray-500 font-sans font-normal">RUC: 20123456789</p>
+                            <p class="text-xs mt-1">BOLETA ELECTRÓNICA</p>
+                        </div>
+                        <div class="flex justify-between text-[10px] text-gray-600 pt-3">
+                            <span>FECHA EMISIÓN:</span> <span id="ticket-date">--/--/----</span>
+                        </div>
+                        <div class="flex justify-between text-[10px] text-gray-600 border-b-2 border-dashed border-gray-400 pb-3">
+                            <span>MONEDA:</span> <span>SOLES (S/)</span>
+                        </div>
+                        <div class="space-y-1 py-3 text-xs border-b-2 border-dashed border-gray-400 max-h-40 overflow-y-auto" id="ticket-items">
+                            <p class="text-center text-gray-400 italic py-2 text-[11px]">Caja vacía</p>
+                        </div>
+                        <div class="pt-3 space-y-1 text-xs">
+                            <div class="flex justify-between font-medium"><span>Subtotal:</span><span id="summary-subtotal">S/ 0.00</span></div>
+                            <div class="flex justify-between text-[11px] text-gray-600"><span>IGV (18%):</span><span id="summary-tax">S/ 0.00</span></div>
+                            <div class="flex justify-between text-[11px] text-emerald-700 font-bold"><span>Descuento (5%):</span><span id="summary-discount">-S/ 0.00</span></div>
+                            <div class="flex justify-between text-base font-black border-t-2 border-gray-900 pt-2 mt-1"><span>TOTAL:</span><span id="summary-total">S/ 0.00</span></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-2 pt-2">
+                        <button onclick="processSale()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-green-600/20 uppercase tracking-wide flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cash-register"></i> Procesar Venta
+                        </button>
+                        <button onclick="downloadTicketPNG()" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-semibold py-2 rounded-xl transition text-sm flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-file-image"></i> Descargar Ticket (.PNG)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-auditoria-financiera" class="tab-content space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <h2 class="text-2xl font-bold text-white">Módulo Financiero y Estado de Resultados</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-gray-800 p-6 rounded-2xl border border-gray-700 space-y-4">
+                    <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+                        <h3 class="font-bold text-gray-200">Cierre del Día</h3>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-sm"><span class="text-gray-400">Total Vendido:</span><span class="font-mono text-white font-bold" id="fin-day-sales">S/ 0.00</span></div>
+                        <div class="flex justify-between text-sm"><span class="text-gray-400">Costo de Ventas:</span><span class="font-mono text-red-400" id="fin-day-cost">-S/ 0.00</span></div>
+                        <div class="border-t border-gray-700 pt-2 flex justify-between items-center"><span class="text-sm font-semibold">Utilidad Bruta:</span><span class="font-mono font-bold text-lg" id="fin-day-profit">S/ 0.00</span></div>
+                    </div>
+                    <div id="badge-status-day" class="text-center py-1.5 rounded-xl font-bold text-xs uppercase"></div>
+                </div>
+
+                <div class="bg-gray-800 p-6 rounded-2xl border border-gray-700 space-y-4">
+                    <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+                        <h3 class="font-bold text-gray-200">Balance Semanal</h3>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-sm"><span class="text-gray-400">Total Vendido:</span><span class="font-mono text-white font-bold" id="fin-week-sales">S/ 0.00</span></div>
+                        <div class="flex justify-between text-sm"><span class="text-gray-400">Costo de Ventas:</span><span class="font-mono text-red-400" id="fin-week-cost">-S/ 0.00</span></div>
+                        <div class="border-t border-gray-700 pt-2 flex justify-between items-center"><span class="text-sm font-semibold">Utilidad Bruta:</span><span class="font-mono font-bold text-lg" id="fin-week-profit">S/ 0.00</span></div>
+                    </div>
+                    <div id="badge-status-week" class="text-center py-1.5 rounded-xl font-bold text-xs uppercase"></div>
+                </div>
+
+                <div class="bg-gray-800 p-6 rounded-2xl border border-gray-700 space-y-4">
+                    <div class="flex justify-between items-center border-b border-gray-700 pb-2">
+                        <h3 class="font-bold text-gray-200">Rendimiento Mensual</h3>
+                    </div>
+                    <div class="space-y-2">
+                        <div class="flex justify-between text-sm"><span class="text-gray-400">Total Vendido:</span><span class="font-mono text-white font-bold" id="fin-month-sales">S/ 0.00</span></div>
+                        <div class="flex justify-between text-sm"><span class="text-gray-400">Costo de Ventas:</span><span class="font-mono text-red-400" id="fin-month-cost">-S/ 0.00</span></div>
+                        <div class="border-t border-gray-700 pt-2 flex justify-between items-center"><span class="text-sm font-semibold">Utilidad Bruta:</span><span class="font-mono font-bold text-lg" id="fin-month-profit">S/ 0.00</span></div>
+                    </div>
+                    <div id="badge-status-month" class="text-center py-1.5 rounded-xl font-bold text-xs uppercase"></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-ia" class="tab-content space-y-6">
+            <h2 class="text-2xl font-bold text-white">Análisis y Proyecciones por IA</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-gray-800 p-5 rounded-2xl border border-gray-700 space-y-4">
+                    <h3 class="text-md font-bold text-red-400"><i class="fa-solid fa-hourglass-half"></i> Riesgo de Desabastecimiento (15 días)</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="bg-gray-700/50 text-gray-400 border-b border-gray-700">
+                                    <th class="p-2">Producto</th>
+                                    <th class="p-2 text-center">Stock</th>
+                                    <th class="p-2 text-center">Días Restantes</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ia-depletion-tbody" class="divide-y divide-gray-700/60 text-gray-300"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-gray-800 p-5 rounded-2xl border border-gray-700 space-y-4">
+                    <h3 class="text-md font-bold text-green-400"><i class="fa-solid fa-truck-ramp-box"></i> Órdenes de Recompra Sugeridas</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead>
+                                <tr class="bg-gray-700/50 text-gray-400 border-b border-gray-700">
+                                    <th class="p-2">Producto</th>
+                                    <th class="p-2">Proveedor</th>
+                                    <th class="p-2 text-center">Sugerido</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ia-replenish-tbody" class="divide-y divide-gray-700/60 text-gray-300"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-backup" class="tab-content space-y-6">
+            <h2 class="text-2xl font-bold text-white">Copias de Seguridad del Sistema</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-gray-800 p-6 rounded-2xl border border-gray-700 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-200"><i class="fa-solid fa-file-export text-blue-400 mr-2"></i>Exportar Base de Datos</h3>
+                        <p class="text-sm text-gray-400 mt-1">Descarga un respaldo en formato estructurado `.json`.</p>
+                    </div>
+                    <button onclick="exportSystemData()" class="mt-4 w-full bg-blue-600 hover:bg-blue-500 text-white font-medium py-3 rounded-xl transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-download"></i> Descargar JSON
+                    </button>
+                </div>
+
+                <div class="bg-gray-800 p-6 rounded-2xl border border-gray-700 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-200"><i class="fa-solid fa-file-import text-green-400 mr-2"></i>Restaurar Datos</h3>
+                        <p class="text-sm text-gray-400 mt-1">Sube un archivo de respaldo guardado previamente.</p>
+                    </div>
+                    <label class="w-full bg-gray-700 hover:bg-gray-600 text-gray-200 font-medium py-3 rounded-xl transition flex items-center justify-center gap-2 cursor-pointer border border-gray-600 border-dashed">
+                        <i class="fa-solid fa-upload"></i> Seleccionar JSON
+                        <input type="file" id="import-file-input" onchange="importSystemData(event)" class="hidden" accept=".json">
+                    </label>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const initialProducts = [
+            {code:"PROD-001", name:"Laptop Core i7 16GB", category:"Tecnología", price:3499.00, stock:15, provider:"Importaciones Beta S.A.C."},
+            {code:"PROD-002", name:"Mouse Inalámbrico Ergonómico", category:"Tecnología", price:89.90, stock:120, provider:"Accesorios Digitales Perú"},
+            {code:"PROD-003", name:"Cafetera de Goteo 12 Tazas", category:"Electrohogar", price:159.00, stock:45, provider:"ElectroDistribuidora Lima"}
+        ];
+
+        let products = JSON.parse(localStorage.getItem('sm_products')) || initialProducts;
+        let sales = JSON.parse(localStorage.getItem('sm_sales')) || [];
+        let currentCart = [];
+        let chartStockInstance = null;
+        let chartTopInstance = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('current-date').innerText = new Date().toLocaleDateString('es-PE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            saveToLocalStorage();
+            updateCategoryFilters();
+            renderAll();
+        });
+
+        function saveToLocalStorage() {
+            localStorage.setItem('sm_products', JSON.stringify(products));
+            localStorage.setItem('sm_sales', JSON.stringify(sales));
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.sidebar-item').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            document.getElementById(`btn-${tabId}`).classList.add('active');
+            renderAll();
+        }
+
+        function renderAll() {
+            renderProducts();
+            renderSalesSelectors();
+            renderDashboardStats();
+            renderFinancialAudit();
+            renderIAData();
+            checkLowStockAlerts();
+        }
+
+        function updateCategoryFilters() {
+            const categories = [...new Set(products.map(p => p.category))];
+            const selectFilter = document.getElementById('filter-category');
+            selectFilter.innerHTML = '<option value="">Todas las categorías</option>';
+            categories.forEach(cat => { selectFilter.innerHTML += `<option value="${cat}">${cat}</option>`; });
+        }
+
+        function renderProducts() {
+            const tbody = document.getElementById('inventory-tbody');
+            const searchVal = document.getElementById('search-input').value.toLowerCase();
+            const catFilter = document.getElementById('filter-category').value;
+            tbody.innerHTML = '';
+
+            const filtered = products.filter(p => {
+                const matchesSearch = p.name.toLowerCase().includes(searchVal) || p.code.toLowerCase().includes(searchVal);
+                const matchesCat = catFilter === "" || p.category === catFilter;
+                return matchesSearch && matchesCat;
+            });
+
+            filtered.forEach(p => {
+                let stockClass = "bg-green-500/10 text-green-400 border border-green-500/20";
+                if(p.stock <= 5) stockClass = "bg-red-500/10 text-red-400 border border-red-500/20 font-bold animate-pulse";
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-gray-700/40 transition">
+                        <td class="p-4 font-mono font-bold text-blue-400">${p.code}</td>
+                        <td class="p-4 text-white font-medium">${p.name}</td>
+                        <td class="p-4 text-gray-400">${p.category}</td>
+                        <td class="p-4 text-right font-mono text-white">S/ ${p.price.toFixed(2)}</td>
+                        <td class="p-4 text-center"><span class="px-2.5 py-1 rounded-full text-xs ${stockClass}">${p.stock} u.</span></td>
+                        <td class="p-4 text-gray-400 text-xs">${p.provider}</td>
+                        <td class="p-4 text-center">
+                            <div class="flex items-center justify-center gap-2">
+                                <button onclick="openProductModal('${p.code}')" class="p-2 bg-blue-600/10 hover:bg-blue-600 text-blue-400 hover:text-white rounded-lg transition"><i class="fa-solid fa-pen-to-square"></i></button>
+                                <button onclick="deleteProduct('${p.code}')" class="p-2 bg-red-600/10 hover:bg-red-600 text-red-400 hover:text-white rounded-lg transition"><i class="fa-solid fa-trash-can"></i></button>
+                            </div>
+                        </td>
+                    </tr>`;
+            });
+        }
+
+        // LÓGICA DE PROCESAMIENTO DEL EXCEL
+        function importExcelInventory(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    
+                    const rows = XLSX.utils.sheet_to_json(worksheet);
+                    
+                    if (rows.length === 0) {
+                        Swal.fire({ title: 'Archivo Vacío', text: 'El Excel no contiene datos válidos.', icon: 'warning', background: '#1f2937' });
+                        return;
+                    }
+
+                    let agregados = 0;
+                    let actualizados = 0;
+
+                    rows.forEach(row => {
+                        const name = row['Nombre'] || row['nombre'];
+                        const category = row['Categoría'] || row['categoria'] || 'General';
+                        const price = parseFloat(row['Precio'] || row['precio'] || 0);
+                        const stock = parseInt(row['Stock'] || row['stock'] || 0);
+                        const provider = row['Proveedor'] || row['proveedor'] || 'Proveedor Local';
+                        let code = row['Código'] || row['codigo'] || row['Codigo'];
+
+                        if (name) {
+                            if (!code) {
+                                code = 'PROD-' + String(products.length + 1).padStart(3, '0');
+                            }
+
+                            const existingIndex = products.findIndex(p => p.code === code);
+                            if (existingIndex !== -1) {
+                                products[existingIndex].stock += stock;
+                                actualizados++;
+                            } else {
+                                products.push({ code, name, category, price, stock, provider });
+                                agregados++;
+                            }
+                        }
+                    });
+
+                    saveToLocalStorage();
+                    updateCategoryFilters();
+                    renderAll();
+
+                    Swal.fire({
+                        title: 'Importación Exitosa',
+                        html: `<p class="text-sm text-gray-300">Nuevos: <strong>${agregados}</strong>. Actualizados: <strong>${actualizados}</strong>.</p>`,
+                        icon: 'success',
+                        background: '#1f2937',
+                        confirmButtonColor: '#10b981'
+                    });
+
+                } catch (err) {
+                    console.error(err);
+                    Swal.fire({ title: 'Error', text: 'Formato de archivo no válido.', icon: 'error', background: '#1f2937' });
+                }
+                document.getElementById('excel-file-input').value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function downloadExcelTemplate() {
+            const templateData = [
+                { Código: "PROD-101", Nombre: "Producto Ejemplo A", Categoría: "Tecnología", Precio: 45.50, Stock: 20, Proveedor: "Proveedor S.A." }
+            ];
+            const worksheet = XLSX.utils.json_to_sheet(templateData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Inventario");
+            XLSX.writeFile(workbook, "Plantilla_Inventario.xlsx");
+        }
+
+        // Resto de funciones del sistema base para mantener consistencia
+        function openProductModal(code = null) {
+            const product = products.find(p => p.code === code);
+            const isEdit = !!product;
+
+            Swal.fire({
+                title: `<span class="text-gray-100">${isEdit ? 'Editar' : 'Registrar'} Producto</span>`,
+                background: '#1f2937',
+                html: `
+                    <div class="space-y-3 text-left">
+                        <input id="swal-code" type="hidden" value="${isEdit ? product.code : 'PROD-' + String(products.length + 1).padStart(3, '0')}">
+                        <div><label class="text-xs text-gray-400 block mb-1">Nombre</label><input id="swal-name" class="w-full bg-gray-900 text-white border border-gray-700 rounded-xl px-3 py-2 text-sm" value="${isEdit ? product.name : ''}"></div>
+                        <div><label class="text-xs text-gray-400 block mb-1">Categoría</label><input id="swal-category" class="w-full bg-gray-900 text-white border border-gray-700 rounded-xl px-3 py-2 text-sm" value="${isEdit ? product.category : ''}"></div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label class="text-xs text-gray-400 block mb-1">Precio</label><input type="number" step="0.01" id="swal-price" class="w-full bg-gray-900 text-white border border-gray-700 rounded-xl px-3 py-2 text-sm" value="${isEdit ? product.price : ''}"></div>
+                            <div><label class="text-xs text-gray-400 block mb-1">Stock</label><input type="number" id="swal-stock" class="w-full bg-gray-900 text-white border border-gray-700 rounded-xl px-3 py-2 text-sm" value="${isEdit ? product.stock : ''}"></div>
+                        </div>
+                        <div><label class="text-xs text-gray-400 block mb-1">Proveedor</label><input id="swal-provider" class="w-full bg-gray-900 text-white border border-gray-700 rounded-xl px-3 py-2 text-sm" value="${isEdit ? product.provider : ''}"></div>
+                    </div>`,
+                showCancelButton: true,
+                confirmButtonColor: '#2563eb',
+                preConfirm: () => {
+                    const code = document.getElementById('swal-code').value;
+                    const name = document.getElementById('swal-name').value.trim();
+                    const category = document.getElementById('swal-category').value.trim();
+                    const price = parseFloat(document.getElementById('swal-price').value);
+                    const stock = parseInt(document.getElementById('swal-stock').value);
+                    const provider = document.getElementById('swal-provider').value.trim();
+                    if (!name || !category || isNaN(price) || isNaN(stock) || !provider) { Swal.showValidationMessage('Campos incompletos'); return false; }
+                    return { code, name, category, price, stock, provider };
+                }
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    if (isEdit) { products[products.findIndex(p => p.code === code)] = res.value; }
+                    else { products.push(res.value); }
+                    saveToLocalStorage(); updateCategoryFilters(); renderAll();
+                }
+            });
+        }
+
+        function deleteProduct(code) {
+            Swal.fire({ title: '¿Eliminar?', icon: 'warning', background: '#1f2937', showCancelButton: true, confirmButtonColor: '#dc2626' }).then((res) => {
+                if (res.isConfirmed) { products = products.filter(p => p.code !== code); saveToLocalStorage(); updateCategoryFilters(); renderAll(); }
+            });
+        }
+
+        function renderSalesSelectors() {
+            const select = document.getElementById('sale-product-select');
+            if(!select) return; select.innerHTML = '';
+            products.forEach(p => {
+                if(p.stock > 0) select.innerHTML += `<option value="${p.code}">${p.name} (S/ ${p.price.toFixed(2)})</option>`;
+            });
+        }
+
+        function addItemToCart() {
+            const code = document.getElementById('sale-product-select').value;
+            const quantity = parseInt(document.getElementById('sale-quantity-input').value);
+            if(!code || isNaN(quantity) || quantity <= 0) return;
+
+            const product = products.find(p => p.code === code);
+            const match = currentCart.find(i => i.code === code);
+            const totalQty = (match ? match.quantity : 0) + quantity;
+
+            if(product.stock < totalQty) {
+                Swal.fire({ title: 'Error', text: 'Stock insuficiente.', icon: 'error', background: '#1f2937' });
+                return;
+            }
+            if(match) match.quantity += quantity; 
+            else currentCart.push({ code: product.code, name: product.name, price: product.price, quantity });
+            renderCart();
+        }
+
+        function removeCartItem(code) {
+            currentCart = currentCart.filter(i => i.code !== code);
+            renderCart();
+        }
+
+        function renderCart() {
+            const tbody = document.getElementById('cart-tbody');
+            const ticketItems = document.getElementById('ticket-items');
+            tbody.innerHTML = ''; ticketItems.innerHTML = '';
+
+            if(currentCart.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-500 italic">Carrito vacío</td></tr>`;
+                ticketItems.innerHTML = `<p class="text-center text-gray-400 italic py-2">Caja vacía</p>`;
+                updateReceiptTotals(0);
+                return;
+            }
+
+            document.getElementById('ticket-date').innerText = new Date().toLocaleDateString('es-PE');
+            let subtotalGlobal = 0;
+
+            currentCart.forEach(item => {
+                const itemTotal = item.price * item.quantity;
+                subtotalGlobal += itemTotal;
+
+                tbody.innerHTML += `
+                    <tr class="border-b border-gray-700">
+                        <td class="p-3">${item.name}</td>
+                        <td class="p-3 text-right">S/ ${item.price.toFixed(2)}</td>
+                        <td class="p-3 text-center">${item.quantity}</td>
+                        <td class="p-3 text-right">S/ ${itemTotal.toFixed(2)}</td>
+                        <td class="p-3 text-center"><button onclick="removeCartItem('${item.code}')" class="text-red-400"><i class="fa-solid fa-square-minus"></i></button></td>
+                    </tr>`;
+
+                ticketItems.innerHTML += `<div class="flex justify-between text-[11px]"><span>${item.name.substring(0,18)} x${item.quantity}</span><span>S/ ${itemTotal.toFixed(2)}</span></div>`;
+            });
+            updateReceiptTotals(subtotalGlobal);
+        }
+
+        function updateReceiptTotals(subtotal) {
+            const tax = subtotal * 0.18;
+            const discount = subtotal * 0.05;
+            const total = (subtotal + tax) - discount;
+
+            document.getElementById('summary-subtotal').innerText = `S/ ${subtotal.toFixed(2)}`;
+            document.getElementById('summary-tax').innerText = `S/ ${tax.toFixed(2)}`;
+            document.getElementById('summary-discount').innerText = `-S/ ${discount.toFixed(2)}`;
+            document.getElementById('summary-total').innerText = `S/ ${total.toFixed(2)}`;
+        }
+
+        function processSale() {
+            if(currentCart.length === 0) return;
+            currentCart.forEach(item => { products.find(p => p.code === item.code).stock -= item.quantity; });
+            const subtotal = currentCart.reduce((acc, i) => acc + (i.price * i.quantity), 0);
+            const total = (subtotal * 1.18) - (subtotal * 0.05);
+
+            sales.push({ id: 'VTA-' + Date.now(), date: new Date().toISOString(), items: [...currentCart], total: total });
+            saveToLocalStorage();
+            Swal.fire({ title: 'Venta Procesada', icon: 'success', background: '#1f2937' });
+            currentCart = []; renderCart(); renderAll();
+        }
+
+        function downloadTicketPNG() {
+            const targetElement = document.getElementById('ticket-container');
+            html2canvas(targetElement, { backgroundColor: '#ffffff', scale: 2 }).then(canvas => {
+                const downloadLink = document.createElement('a');
+                downloadLink.href = canvas.toDataURL("image/png");
+                downloadLink.download = `Ticket_${Date.now()}.png`;
+                downloadLink.click();
+            });
+        }
+
+        function renderFinancialAudit() {
+            let soldDay = 0, soldWeek = 0, soldMonth = 0;
+            const now = new Date();
+
+            sales.forEach(sale => {
+                const sDate = new Date(sale.date);
+                const diffDays = Math.ceil(Math.abs(now - sDate) / (1000 * 60 * 60 * 24));
+                if(diffDays <= 1) soldDay += sale.total;
+                if(diffDays <= 7) soldWeek += sale.total;
+                if(diffDays <= 30) soldMonth += sale.total;
+            });
+
+            document.getElementById('fin-day-sales').innerText = `S/ ${soldDay.toFixed(2)}`;
+            document.getElementById('fin-day-cost').innerText = `-S/ ${(soldDay * 0.65).toFixed(2)}`;
+            document.getElementById('fin-day-profit').innerText = `S/ ${(soldDay * 0.35).toFixed(2)}`;
+
+            document.getElementById('fin-week-sales').innerText = `S/ ${soldWeek.toFixed(2)}`;
+            document.getElementById('fin-week-cost').innerText = `-S/ ${(soldWeek * 0.65).toFixed(2)}`;
+            document.getElementById('fin-week-profit').innerText = `S/ ${(soldWeek * 0.35).toFixed(2)}`;
+
+            document.getElementById('fin-month-sales').innerText = `S/ ${soldMonth.toFixed(2)}`;
+            document.getElementById('fin-month-cost').innerText = `-S/ ${(soldMonth * 0.65).toFixed(2)}`;
+            document.getElementById('fin-month-profit').innerText = `S/ ${(soldMonth * 0.35).toFixed(2)}`;
+        }
+
+        function renderDashboardStats() {
+            let soldDay = 0, soldWeek = 0, soldMonth = 0;
+            const now = new Date();
+            sales.forEach(s => {
+                const diff = Math.ceil(Math.abs(now - new Date(s.date)) / (1000 * 60 * 60 * 24));
+                if(diff <= 1) soldDay += s.total;
+                if(diff <= 7) soldWeek += s.total;
+                if(diff <= 30) soldMonth += s.total;
+            });
+
+            document.getElementById('stat-day').innerText = `S/ ${soldDay.toFixed(2)}`;
+            document.getElementById('stat-week').innerText = `S/ ${soldWeek.toFixed(2)}`;
+            document.getElementById('stat-month').innerText = `S/ ${soldMonth.toFixed(2)}`;
+            document.getElementById('stat-alerts').innerText = products.filter(p => p.stock <= 5).length;
+            renderCharts();
+        }
+
+        function renderCharts() {
+            const categories = [...new Set(products.map(p => p.category))];
+            const stockData = categories.map(c => products.filter(p => p.category === c).reduce((acc, p) => acc + p.stock, 0));
+
+            const ctxS = document.getElementById('chartStock').getContext('2d');
+            if(chartStockInstance) chartStockInstance.destroy();
+            chartStockInstance = new Chart(ctxS, {
+                type: 'bar',
+                data: { labels: categories, datasets: [{ data: stockData, backgroundColor: '#3b82f6', borderRadius: 6 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            const pMap = {}; products.forEach(p => pMap[p.name] = 0);
+            sales.forEach(s => s.items.forEach(i => { if(pMap[i.name] !== undefined) pMap[i.name] += i.quantity; }));
+            const topP = Object.entries(pMap).sort((a,b) => b[1] - a[1]).slice(0, 5);
+
+            const ctxT = document.getElementById('chartTopProducts').getContext('2d');
+            if(chartTopInstance) chartTopInstance.destroy();
+            chartTopInstance = new Chart(ctxT, {
+                type: 'doughnut',
+                data: { labels: topP.map(x => x[0].substring(0,12)), datasets: [{ data: topP.map(x => x[1]), backgroundColor: ['#f43f5e', '#3b82f6', '#10b981'] }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+
+        function renderIAData() {
+            const depletion = document.getElementById('ia-depletion-tbody');
+            const replenish = document.getElementById('ia-replenish-tbody');
+            if(!depletion || !replenish) return;
+            depletion.innerHTML = ''; replenish.innerHTML = '';
+
+            products.forEach(p => {
+                if(p.stock <= 5) {
+                    depletion.innerHTML += `<tr><td class="p-2">${p.name}</td><td class="p-2 text-center text-amber-400">${p.stock} u.</td><td class="p-2 text-center text-red-400 font-bold">Crítico</td></tr>`;
+                }
+                if(p.stock <= 15) {
+                    replenish.innerHTML += `<tr><td class="p-2">${p.name}</td><td class="p-2">${p.provider}</td><td class="p-2 text-center text-green-400 font-bold">+${50 - p.stock} u.</td></tr>`;
+                }
+            });
+            if(!depletion.innerHTML) depletion.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-gray-500">Estable</td></tr>';
+            if(!replenish.innerHTML) replenish.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-gray-500">No requiere</td></tr>';
+        }
+
+        function checkLowStockAlerts() {
+            const container = document.getElementById('ai-stock-alerts');
+            container.innerHTML = '';
+            const low = products.filter(p => p.stock <= 5);
+
+            if(low.length > 0) {
+                container.classList.remove('hidden');
+                container.innerHTML = `<div class="bg-red-500/10 border-l-4 border-red-500 text-red-200 p-3 text-sm"><strong>Alerta:</strong> Hay productos con stock crítico (5 unidades o menos).</div>`;
+            } else { container.classList.add('hidden'); }
+        }
+
+        function exportSystemData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ products, sales }));
+            const dl = document.createElement('a'); dl.setAttribute("href", dataStr); dl.setAttribute("download", `Backup_${Date.now()}.json`); dl.click();
+        }
+
+        function importSystemData(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.products) { products = data.products; sales = data.sales || []; saveToLocalStorage(); updateCategoryFilters(); renderAll(); Swal.fire('Restaurado', '', 'success'); }
+                } catch (err) { Swal.fire('Error', 'Archivo inválido', 'error'); }
+            };
+            reader.readAsText(file);
+        }
+    </script>
+</body>
+</html>
